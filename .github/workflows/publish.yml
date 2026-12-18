@@ -1,0 +1,31 @@
+# Publishes to npm when a version tag (vX.Y.Z) is pushed.
+# Uses npm Trusted Publishing (OIDC): no token is stored anywhere.
+name: Publish to npm
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Use an npm that supports Trusted Publishing
+        run: npm install -g npm@latest
+      - name: The tag must match package.json
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          if [ "$expected" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json ($expected)"; exit 1
+          fi
+      - run: npm install --no-audit --no-fund
+      - run: npm publish --access public
